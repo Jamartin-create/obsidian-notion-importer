@@ -12,23 +12,25 @@
   let hasMore = false;
   let cursor: string | null = null;
   let loading = false;
+  let errorMsg = '';
   let searchQuery = '';
   let searchTimeout: ReturnType<typeof setTimeout>;
 
   async function loadItems(reset = false) {
     if (loading) return;
     loading = true;
+    errorMsg = '';
     if (reset) { items = []; cursor = null; }
     try {
       const client = new NotionClient((plugin.settings as { apiKey: string }).apiKey);
       const result = source.type === 'database'
         ? await client.queryDatabase(source.id, cursor)
-        : await client.getPageChildren(source.id, cursor);
+        : await client.getChildPages(source.id, cursor);
       items = reset ? result.results : [...items, ...result.results];
       hasMore = result.has_more;
       cursor = result.next_cursor;
-    } catch {
-      // Leave items as-is on error
+    } catch (e) {
+      errorMsg = e instanceof Error ? e.message : 'Failed to load. Check API key and permissions.';
     } finally {
       loading = false;
     }
@@ -78,7 +80,9 @@
     />
   {/if}
 
-  {#if loading && items.length === 0}
+  {#if errorMsg}
+    <p class="notion-empty-state" style="color: var(--text-error);">{errorMsg}</p>
+  {:else if loading && items.length === 0}
     <p class="notion-empty-state">Loading…</p>
   {:else if filteredItems().length === 0}
     <p class="notion-empty-state">No items found.</p>

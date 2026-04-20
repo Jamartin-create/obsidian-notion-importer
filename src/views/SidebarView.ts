@@ -18,6 +18,7 @@ export class SidebarView extends ItemView {
   getIcon(): string { return 'zap'; }
 
   async onOpen(): Promise<void> {
+    this.contentEl.empty();
     this.component = new Sidebar({
       target: this.contentEl,
       props: { plugin: this.plugin },

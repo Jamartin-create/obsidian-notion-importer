@@ -4,7 +4,7 @@
 
   export let plugin: Record<string, unknown>;
 
-  $: sources = (plugin.settings as { selectedSources: NotionSource[] }).selectedSources;
+  $: sources = ((plugin?.settings as { selectedSources?: NotionSource[] })?.selectedSources) ?? [];
 
   let expanded = new Set<string>();
 

@@ -71,9 +71,36 @@ export class NotionClient {
     } while (cursor);
     return blocks;
   }
+
+  async getChildPages(pageId: string, cursor?: string | null): Promise<NotionListResult<NotionPage>> {
+    let url = `${BASE_URL}/blocks/${pageId}/children?page_size=${PAGE_SIZE}`;
+    if (cursor) url += `&start_cursor=${cursor}`;
+    const res = await requestUrl({ url, method: 'GET', headers: this.headers });
+    const data = res.json as NotionListResult<{
+      id: string;
+      type: string;
+      child_page?: { title: string };
+      has_children: boolean;
+    }>;
+    const pages: NotionPage[] = data.results
+      .filter(b => b.type === 'child_page')
+      .map(b => ({
+        id: b.id,
+        object: 'page' as const,
+        url: `https://notion.so/${b.id.replace(/-/g, '')}`,
+        created_time: '',
+        last_edited_time: '',
+        parent: { type: 'page_id', page_id: pageId },
+        properties: {
+          title: { type: 'title', title: [{ plain_text: b.child_page?.title || 'Untitled' }] },
+        },
+      }));
+    return { results: pages, has_more: data.has_more, next_cursor: data.next_cursor };
+  }
 }
 
 export function getPageTitle(page: NotionPage): string {
+  if (!page?.properties) return 'Untitled';
   for (const value of Object.values(page.properties)) {
     if (value.type === 'title' && Array.isArray(value.title) && value.title.length > 0) {
       return (value.title as Array<{ plain_text: string }>).map(t => t.plain_text).join('');
