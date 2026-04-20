@@ -9,9 +9,10 @@
     "moduleResolution": "Node",
     "importHelpers": true,
     "isolatedModules": true,
+    "verbatimModuleSyntax": true,
     "strict": true,
     "lib": ["ES6", "DOM"],
-    "types": ["node"]
+    "types": ["node", "jest"]
   },
   "include": ["src/**/*.ts", "src/**/*.svelte", "tests/**/*.ts"]
 }
