@@ -1,5 +1,5 @@
 import { requestUrl } from 'obsidian';
-import type { NotionListResult, NotionPage, NotionObject, NotionBlock } from '../types';
+import type { NotionListResult, NotionPage, NotionDatabase, NotionObject, NotionBlock } from '../types';
 
 const BASE_URL = 'https://api.notion.com/v1';
 const NOTION_VERSION = '2022-06-28';
@@ -72,7 +72,7 @@ export class NotionClient {
     return blocks;
   }
 
-  async getChildPages(pageId: string, cursor?: string | null): Promise<NotionListResult<NotionPage>> {
+  async getChildPages(pageId: string, cursor?: string | null): Promise<NotionListResult<NotionObject>> {
     let url = `${BASE_URL}/blocks/${pageId}/children?page_size=${PAGE_SIZE}`;
     if (cursor) url += `&start_cursor=${cursor}`;
     const res = await requestUrl({ url, method: 'GET', headers: this.headers });
@@ -80,22 +80,32 @@ export class NotionClient {
       id: string;
       type: string;
       child_page?: { title: string };
+      child_database?: { title: string };
       has_children: boolean;
     }>;
-    const pages: NotionPage[] = data.results
-      .filter(b => b.type === 'child_page')
-      .map(b => ({
-        id: b.id,
-        object: 'page' as const,
-        url: `https://notion.so/${b.id.replace(/-/g, '')}`,
-        created_time: '',
-        last_edited_time: '',
-        parent: { type: 'page_id', page_id: pageId },
-        properties: {
-          title: { type: 'title', title: [{ plain_text: b.child_page?.title || 'Untitled' }] },
-        },
-      }));
-    return { results: pages, has_more: data.has_more, next_cursor: data.next_cursor };
+    const items: NotionObject[] = data.results
+      .filter(b => b.type === 'child_page' || b.type === 'child_database')
+      .map(b => {
+        if (b.type === 'child_database') {
+          return {
+            id: b.id,
+            object: 'database' as const,
+            title: [{ plain_text: b.child_database?.title || 'Untitled' }],
+          } satisfies NotionDatabase;
+        }
+        return {
+          id: b.id,
+          object: 'page' as const,
+          url: `https://notion.so/${b.id.replace(/-/g, '')}`,
+          created_time: '',
+          last_edited_time: '',
+          parent: { type: 'page_id', page_id: pageId },
+          properties: {
+            title: { type: 'title', title: [{ plain_text: b.child_page?.title || 'Untitled' }] },
+          },
+        } satisfies NotionPage;
+      });
+    return { results: items, has_more: data.has_more, next_cursor: data.next_cursor };
   }
 }
 

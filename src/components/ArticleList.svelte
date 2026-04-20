@@ -29,8 +29,10 @@
       items = reset ? result.results : [...items, ...result.results];
       hasMore = result.has_more;
       cursor = result.next_cursor;
+      console.log(`[NotionImporter] Loaded ${items.length} items for source "${source.title}" (${source.type})`);
     } catch (e) {
       errorMsg = e instanceof Error ? e.message : 'Failed to load. Check API key and permissions.';
+      console.error('[NotionImporter] loadItems error:', e);
     } finally {
       loading = false;
     }
