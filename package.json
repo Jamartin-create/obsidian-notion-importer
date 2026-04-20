@@ -1,0 +1,25 @@
+{
+  "name": "obsidian-notion-importer",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "rollup --config rollup.config.mjs -w",
+    "build": "rollup --config rollup.config.mjs --environment BUILD:production",
+    "test": "jest"
+  },
+  "devDependencies": {
+    "@rollup/plugin-commonjs": "^25.0.7",
+    "@rollup/plugin-node-resolve": "^15.2.3",
+    "@rollup/plugin-typescript": "^11.1.6",
+    "@types/jest": "^29.5.12",
+    "@types/node": "^20.14.0",
+    "builtin-modules": "^3.3.0",
+    "jest": "^29.7.0",
+    "obsidian": "latest",
+    "rollup": "^3.29.5",
+    "rollup-plugin-svelte": "^7.2.2",
+    "svelte": "^4.2.18",
+    "ts-jest": "^29.1.4",
+    "tslib": "^2.6.3",
+    "typescript": "^5.4.5"
+  }
+}
