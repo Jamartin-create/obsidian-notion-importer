@@ -18,20 +18,23 @@
 
   async function loadItems(reset = false) {
     if (loading) return;
-    loading = true;
-    errorMsg = '';
-    if (reset) { items = []; cursor = null; }
     try {
-      const client = new NotionClient((plugin.settings as { apiKey: string }).apiKey);
+      loading = true;
+      errorMsg = '';
+      if (reset) { items = []; cursor = null; }
+      const settings = plugin.settings as { apiKey: string } | undefined;
+      const apiKey = settings?.apiKey ?? '';
+      const client = new NotionClient(apiKey);
       const result = source.type === 'database'
         ? await client.queryDatabase(source.id, cursor)
         : await client.getChildPages(source.id, cursor);
-      items = reset ? result.results : [...items, ...result.results];
-      hasMore = result.has_more;
-      cursor = result.next_cursor;
-      console.log(`[NotionImporter] Loaded ${items.length} items for source "${source.title}" (${source.type})`);
+      const newItems = Array.isArray(result?.results) ? result.results : [];
+      items = reset ? newItems : [...items, ...newItems];
+      hasMore = result?.has_more ?? false;
+      cursor = result?.next_cursor ?? null;
     } catch (e) {
-      errorMsg = e instanceof Error ? e.message : 'Failed to load. Check API key and permissions.';
+      const msg = e instanceof Error ? e.message : typeof e === 'string' ? e : null;
+      errorMsg = msg || 'Failed to load. Check API key and permissions.';
       console.error('[NotionImporter] loadItems error:', e);
     } finally {
       loading = false;
@@ -52,9 +55,10 @@
   }
 
   function filteredItems(): NotionObject[] {
-    if (!searchQuery.trim()) return items;
+    const list = Array.isArray(items) ? items : [];
+    if (!searchQuery.trim()) return list;
     const q = searchQuery.toLowerCase();
-    return items.filter(i => getItemTitle(i).toLowerCase().includes(q));
+    return list.filter(i => getItemTitle(i).toLowerCase().includes(q));
   }
 
   async function quickImport(item: NotionObject) {
@@ -68,7 +72,7 @@
     }
   }
 
-  loadItems(true);
+  loadItems(true).catch(e => console.error('[NotionImporter] init loadItems error:', e));
 </script>
 
 <div class="notion-article-list">

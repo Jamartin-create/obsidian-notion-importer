@@ -42,7 +42,8 @@ export class NotionClient {
       headers: this.headers,
       body: JSON.stringify(body),
     });
-    return res.json as NotionListResult<NotionObject>;
+    const data = res.json as NotionListResult<NotionObject>;
+    return { results: Array.isArray(data?.results) ? data.results : [], has_more: data?.has_more ?? false, next_cursor: data?.next_cursor ?? null };
   }
 
   async getPage(pageId: string): Promise<NotionPage> {
@@ -83,7 +84,7 @@ export class NotionClient {
       child_database?: { title: string };
       has_children: boolean;
     }>;
-    const items: NotionObject[] = data.results
+    const items: NotionObject[] = (Array.isArray(data?.results) ? data.results : [])
       .filter(b => b.type === 'child_page' || b.type === 'child_database')
       .map(b => {
         if (b.type === 'child_database') {
@@ -105,7 +106,7 @@ export class NotionClient {
           },
         } satisfies NotionPage;
       });
-    return { results: items, has_more: data.has_more, next_cursor: data.next_cursor };
+    return { results: items, has_more: data?.has_more ?? false, next_cursor: data?.next_cursor ?? null };
   }
 }
 
