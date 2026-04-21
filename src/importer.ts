@@ -2,10 +2,12 @@ import { App, Notice, normalizePath, TFile } from 'obsidian';
 import type { NotionPage, NotionImporterSettings } from './types';
 import { NotionClient, getPageTitle } from './api/notion';
 import { buildFrontMatter, convertBlocks } from './converter/notion-to-md';
+import { createLogger } from './tools/logger';
 
 export class Importer {
   private app: App;
   private settings: NotionImporterSettings;
+  private logger = createLogger('importer');
 
   constructor(app: App, settings: NotionImporterSettings) {
     this.app = app;
@@ -15,6 +17,7 @@ export class Importer {
   async importPage(page: NotionPage): Promise<void> {
     const client = new NotionClient(this.settings.apiKey);
     const title = getPageTitle(page);
+    this.logger.debug('import page', { pageId: page.id, title });
     const blocks = await client.getAllBlocks(page.id);
     const syncedAt = new Date().toISOString();
     const markdown = buildFrontMatter(page.id, page.url, syncedAt) + convertBlocks(blocks);
@@ -31,6 +34,7 @@ export class Importer {
       return;
     }
     const client = new NotionClient(this.settings.apiKey);
+    this.logger.debug('sync page', { pageId: page.id, file: existing.path });
     const blocks = await client.getAllBlocks(page.id);
     const syncedAt = new Date().toISOString();
     const markdown = buildFrontMatter(page.id, page.url, syncedAt) + convertBlocks(blocks);

@@ -1,121 +1,374 @@
-import { requestUrl } from 'obsidian';
-import type { NotionListResult, NotionPage, NotionDatabase, NotionObject, NotionBlock } from '../types';
+import { Client } from "@notionhq/client";
+import type {
+  SupportedFetch,
+  SupportedRequestInit,
+} from "@notionhq/client/build/src/fetch-types";
+import { requestUrl } from "obsidian";
+import type {
+  NotionListResult,
+  NotionPage,
+  NotionDatabase,
+  NotionObject,
+  NotionBlock,
+} from "../types";
+import { createLogger } from "../tools/logger";
 
-const BASE_URL = 'https://api.notion.com/v1';
-const NOTION_VERSION = '2022-06-28';
+const NOTION_VERSION = "2026-03-11";
 const PAGE_SIZE = 20;
 
+const logger = createLogger("notion-api");
+const notionFetch: SupportedFetch = async (url, init) => {
+  const headers = normalizeHeaders(init?.headers);
+  if (init?.body instanceof FormData) {
+    throw new Error(
+      "FormData requests are not supported by the Obsidian Notion adapter.",
+    );
+  }
+
+  logger.debug("sdk transport request", {
+    url,
+    method: init?.method ?? "GET",
+  });
+
+  const response = await requestUrl({
+    url,
+    method: init?.method ?? "GET",
+    headers,
+    body: typeof init?.body === "string" ? init.body : undefined,
+    contentType: getContentType(headers),
+    throw: false,
+  });
+
+  logger.debug("sdk transport response", {
+    url,
+    status: response.status,
+  });
+
+  return {
+    ok: response.status >= 200 && response.status < 300,
+    status: response.status,
+    headers: response.headers,
+    text: async () => response.text,
+  };
+};
+
+interface SearchFilter {
+  property: "object";
+  value: "page" | "data_source";
+}
+
 export class NotionClient {
-  private headers: Record<string, string>;
+  private client: Client;
 
   constructor(apiKey: string) {
-    this.headers = {
-      Authorization: `Bearer ${apiKey}`,
-      'Notion-Version': NOTION_VERSION,
-      'Content-Type': 'application/json',
+    this.client = new Client({
+      auth: apiKey,
+      notionVersion: NOTION_VERSION,
+      fetch: notionFetch,
+    });
+  }
+
+  async search(
+    query: string,
+    filter?: SearchFilter,
+  ): Promise<NotionListResult<NotionObject>> {
+    logger.debug("search request", { query, filter });
+    const response = await this.client.search({
+      query,
+      filter,
+      page_size: PAGE_SIZE,
+      sort: {
+        timestamp: "last_edited_time",
+        direction: "descending",
+      },
+    });
+
+    const results = response.results
+      .map((result) =>
+        this.normalizeSearchResult(result as Record<string, unknown>),
+      )
+      .filter((result): result is NotionObject => result !== null);
+
+    logger.debug("search response", {
+      query,
+      count: results.length,
+      hasMore: response.has_more,
+    });
+
+    return {
+      results,
+      has_more: response.has_more ?? false,
+      next_cursor: response.next_cursor ?? null,
     };
   }
 
-  async search(query: string): Promise<NotionListResult<NotionObject>> {
-    const res = await requestUrl({
-      url: `${BASE_URL}/search`,
-      method: 'POST',
-      headers: this.headers,
-      body: JSON.stringify({ query, page_size: PAGE_SIZE }),
-    });
-    return res.json as NotionListResult<NotionObject>;
+  async getPageChildren(
+    pageId: string,
+    cursor?: string | null,
+  ): Promise<NotionListResult<NotionObject>> {
+    return this.getChildPages(pageId, cursor);
   }
 
-  async getPageChildren(pageId: string, cursor?: string | null): Promise<NotionListResult<NotionObject>> {
-    let url = `${BASE_URL}/blocks/${pageId}/children?page_size=${PAGE_SIZE}`;
-    if (cursor) url += `&start_cursor=${cursor}`;
-    const res = await requestUrl({ url, method: 'GET', headers: this.headers });
-    return res.json as NotionListResult<NotionObject>;
-  }
-
-  async queryDatabase(dbId: string, cursor: string | null): Promise<NotionListResult<NotionObject>> {
-    const body: Record<string, unknown> = { page_size: PAGE_SIZE };
-    if (cursor) body.start_cursor = cursor;
-    const res = await requestUrl({
-      url: `${BASE_URL}/databases/${dbId}/query`,
-      method: 'POST',
-      headers: this.headers,
-      body: JSON.stringify(body),
+  async queryDatabase(
+    dbId: string,
+    cursor: string | null,
+  ): Promise<NotionListResult<NotionObject>> {
+    logger.debug("query data source request", { dbId, cursor });
+    const response = await this.client.dataSources.query({
+      data_source_id: dbId,
+      start_cursor: cursor ?? undefined,
+      page_size: PAGE_SIZE,
     });
-    const data = res.json as NotionListResult<NotionObject>;
-    return { results: Array.isArray(data?.results) ? data.results : [], has_more: data?.has_more ?? false, next_cursor: data?.next_cursor ?? null };
+
+    const results = response.results
+      .map((result) =>
+        this.normalizePageResult(result as Record<string, unknown>),
+      )
+      .filter((result): result is NotionPage => result !== null);
+
+    logger.debug("query data source response", {
+      dbId,
+      count: results.length,
+      hasMore: response.has_more,
+    });
+
+    return {
+      results,
+      has_more: response.has_more ?? false,
+      next_cursor: response.next_cursor ?? null,
+    };
   }
 
   async getPage(pageId: string): Promise<NotionPage> {
-    const res = await requestUrl({
-      url: `${BASE_URL}/pages/${pageId}`,
-      method: 'GET',
-      headers: this.headers,
-    });
-    return res.json as NotionPage;
+    logger.debug("get page request", { pageId });
+    const response = await this.client.pages.retrieve({ page_id: pageId });
+    if (response.object !== "page") {
+      throw new Error(`Unexpected Notion object: ${response.object}`);
+    }
+    return this.normalizePageObject(
+      response as unknown as Record<string, unknown>,
+    );
   }
 
-  async getBlockChildren(blockId: string, cursor?: string | null): Promise<NotionListResult<NotionBlock>> {
-    let url = `${BASE_URL}/blocks/${blockId}/children?page_size=100`;
-    if (cursor) url += `&start_cursor=${cursor}`;
-    const res = await requestUrl({ url, method: 'GET', headers: this.headers });
-    return res.json as NotionListResult<NotionBlock>;
+  async getBlockChildren(
+    blockId: string,
+    cursor?: string | null,
+  ): Promise<NotionListResult<NotionBlock>> {
+    logger.debug("get block children request", { blockId, cursor });
+    const response = await this.client.blocks.children.list({
+      block_id: blockId,
+      start_cursor: cursor ?? undefined,
+      page_size: 100,
+    });
+
+    return {
+      results: response.results.map((block) =>
+        this.normalizeBlock(block as Record<string, unknown>),
+      ),
+      has_more: response.has_more ?? false,
+      next_cursor: response.next_cursor ?? null,
+    };
   }
 
   async getAllBlocks(blockId: string): Promise<NotionBlock[]> {
     const blocks: NotionBlock[] = [];
     let cursor: string | null = null;
+
     do {
       const result = await this.getBlockChildren(blockId, cursor);
       blocks.push(...result.results);
       cursor = result.has_more ? result.next_cursor : null;
     } while (cursor);
+
+    logger.debug("get all blocks complete", { blockId, count: blocks.length });
     return blocks;
   }
 
-  async getChildPages(pageId: string, cursor?: string | null): Promise<NotionListResult<NotionObject>> {
-    let url = `${BASE_URL}/blocks/${pageId}/children?page_size=${PAGE_SIZE}`;
-    if (cursor) url += `&start_cursor=${cursor}`;
-    const res = await requestUrl({ url, method: 'GET', headers: this.headers });
-    const data = res.json as NotionListResult<{
-      id: string;
-      type: string;
-      child_page?: { title: string };
-      child_database?: { title: string };
-      has_children: boolean;
-    }>;
-    const items: NotionObject[] = (Array.isArray(data?.results) ? data.results : [])
-      .filter(b => b.type === 'child_page' || b.type === 'child_database')
-      .map(b => {
-        if (b.type === 'child_database') {
+  async getChildPages(
+    pageId: string,
+    cursor?: string | null,
+  ): Promise<NotionListResult<NotionObject>> {
+    logger.debug("get child pages request", { pageId, cursor });
+    const response = await this.client.blocks.children.list({
+      block_id: pageId,
+      start_cursor: cursor ?? undefined,
+      page_size: PAGE_SIZE,
+    });
+
+    const items = response.results
+      .filter((block) => {
+        const typedBlock = block as Record<string, unknown>;
+        return (
+          typedBlock.type === "child_page" ||
+          typedBlock.type === "child_database"
+        );
+      })
+      .map((block) => {
+        const typedBlock = block as Record<string, unknown>;
+        if (typedBlock.type === "child_database") {
+          const childDatabase = typedBlock.child_database as
+            | { title?: string }
+            | undefined;
           return {
-            id: b.id,
-            object: 'database' as const,
-            title: [{ plain_text: b.child_database?.title || 'Untitled' }],
+            id: String(typedBlock.id),
+            object: "database" as const,
+            title: [{ plain_text: childDatabase?.title || "Untitled" }],
           } satisfies NotionDatabase;
         }
+
+        const childPage = typedBlock.child_page as
+          | { title?: string }
+          | undefined;
         return {
-          id: b.id,
-          object: 'page' as const,
-          url: `https://notion.so/${b.id.replace(/-/g, '')}`,
-          created_time: '',
-          last_edited_time: '',
-          parent: { type: 'page_id', page_id: pageId },
+          id: String(typedBlock.id),
+          object: "page" as const,
+          url: `https://notion.so/${String(typedBlock.id).replace(/-/g, "")}`,
+          created_time: "",
+          last_edited_time: "",
+          parent: { type: "page_id", page_id: pageId },
           properties: {
-            title: { type: 'title', title: [{ plain_text: b.child_page?.title || 'Untitled' }] },
+            title: {
+              type: "title",
+              title: [{ plain_text: childPage?.title || "Untitled" }],
+            },
           },
         } satisfies NotionPage;
       });
-    return { results: items, has_more: data?.has_more ?? false, next_cursor: data?.next_cursor ?? null };
+
+    return {
+      results: items,
+      has_more: response.has_more ?? false,
+      next_cursor: response.next_cursor ?? null,
+    };
+  }
+
+  private normalizeSearchResult(
+    result: Record<string, unknown>,
+  ): NotionObject | null {
+    if (result.object === "data_source") {
+      return this.normalizeDataSourceObject(result);
+    }
+    if (result.object === "page") {
+      return this.normalizePageResult(result);
+    }
+    return null;
+  }
+
+  private normalizePageResult(
+    result: Record<string, unknown>,
+  ): NotionPage | null {
+    if (result.object !== "page") return null;
+
+    return {
+      id: String(result.id),
+      object: "page",
+      url:
+        typeof result.url === "string"
+          ? result.url
+          : `https://notion.so/${String(result.id).replace(/-/g, "")}`,
+      created_time:
+        typeof result.created_time === "string" ? result.created_time : "",
+      last_edited_time:
+        typeof result.last_edited_time === "string"
+          ? result.last_edited_time
+          : "",
+      parent: this.normalizeParent(result.parent),
+      properties: (result.properties ?? {}) as NotionPage["properties"],
+    };
+  }
+
+  private normalizePageObject(result: Record<string, unknown>): NotionPage {
+    return {
+      id: String(result.id),
+      object: "page",
+      url: String(
+        result.url ??
+          `https://notion.so/${String(result.id).replace(/-/g, "")}`,
+      ),
+      created_time: String(result.created_time ?? ""),
+      last_edited_time: String(result.last_edited_time ?? ""),
+      parent: this.normalizeParent(result.parent),
+      properties: result.properties as NotionPage["properties"],
+    };
+  }
+
+  private normalizeDataSourceObject(
+    result: Record<string, unknown>,
+  ): NotionDatabase {
+    const title = Array.isArray(result.title)
+      ? result.title.map((item) => ({
+          plain_text:
+            item && typeof item === "object" && "plain_text" in item
+              ? String((item as { plain_text?: string }).plain_text ?? "")
+              : "",
+        }))
+      : [];
+
+    return {
+      id: String(result.id),
+      object: "database",
+      title: title.length > 0 ? title : [{ plain_text: "Untitled" }],
+    };
+  }
+
+  private normalizeParent(parent: unknown): NotionPage["parent"] {
+    if (!parent || typeof parent !== "object" || !("type" in parent)) {
+      return { type: "unknown" };
+    }
+
+    const typedParent = parent as {
+      type: string;
+      database_id?: string;
+      page_id?: string;
+      workspace?: boolean;
+    };
+
+    return {
+      type: typedParent.type,
+      database_id: typedParent.database_id,
+      page_id: typedParent.page_id,
+      workspace: typedParent.workspace,
+    };
+  }
+
+  private normalizeBlock(block: Record<string, unknown>): NotionBlock {
+    return {
+      ...block,
+      id: String(block.id),
+      type: String(block.type ?? "unknown"),
+      has_children: Boolean(block.has_children),
+    } as NotionBlock;
   }
 }
 
+function normalizeHeaders(
+  headers?: SupportedRequestInit["headers"],
+): Record<string, string> {
+  if (!headers) return {};
+  return Object.fromEntries(
+    Object.entries(headers).map(([key, value]) => [key, String(value)]),
+  );
+}
+
+function getContentType(headers: Record<string, string>): string | undefined {
+  for (const [key, value] of Object.entries(headers)) {
+    if (key.toLowerCase() === "content-type") return value;
+  }
+  return undefined;
+}
+
 export function getPageTitle(page: NotionPage): string {
-  if (!page?.properties) return 'Untitled';
+  if (!page?.properties) return "Untitled";
   for (const value of Object.values(page.properties)) {
-    if (value.type === 'title' && Array.isArray(value.title) && value.title.length > 0) {
-      return (value.title as Array<{ plain_text: string }>).map(t => t.plain_text).join('');
+    if (
+      value.type === "title" &&
+      Array.isArray(value.title) &&
+      value.title.length > 0
+    ) {
+      return (value.title as Array<{ plain_text: string }>)
+        .map((t) => t.plain_text)
+        .join("");
     }
   }
-  return 'Untitled';
+  return "Untitled";
 }

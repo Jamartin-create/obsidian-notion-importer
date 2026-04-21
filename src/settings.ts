@@ -70,11 +70,25 @@ export class NotionImporterSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
+      .setName('Enable Logging')
+      .setDesc('Print plugin debug logs to the developer console')
+      .addToggle(toggle =>
+        toggle.setValue(this.plugin.settings.enableLogging).onChange(async value => {
+          this.plugin.settings.enableLogging = value;
+          await this.plugin.saveSettings();
+        })
+      );
+
+    new Setting(containerEl)
       .setName('Notion Sources')
       .setDesc('Pages and databases shown in the sidebar')
       .addButton(btn =>
         btn.setButtonText('+ Add Source').onClick(async () => {
           new AddSourceModal(this.app, this.plugin, async (source: NotionSource) => {
+            if (this.plugin.settings.selectedSources.some(item => item.id === source.id)) {
+              new Notice('This source is already added.');
+              return;
+            }
             this.plugin.settings.selectedSources.push(source);
             await this.plugin.saveSettings();
             this.display();

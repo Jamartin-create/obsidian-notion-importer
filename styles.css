@@ -396,6 +396,12 @@
   transition: background 0.1s;
 }
 
+.notion-result-status {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
 .notion-result-row:hover {
   background: var(--ni-accent-dim);
 }

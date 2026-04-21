@@ -1,4 +1,5 @@
 import svelte from 'rollup-plugin-svelte';
+import json from '@rollup/plugin-json';
 import { nodeResolve } from '@rollup/plugin-node-resolve';
 import commonjs from '@rollup/plugin-commonjs';
 import typescript from '@rollup/plugin-typescript';
@@ -19,6 +20,7 @@ export default {
   external: ['obsidian', ...builtins],
   plugins: [
     svelte({ emitCss: false, preprocess: preprocess() }),
+    json(),
     typescript({ sourceMap: !isProd, inlineSources: !isProd, exclude: ['tests/**'] }),
     nodeResolve({ browser: true }),
     commonjs(),

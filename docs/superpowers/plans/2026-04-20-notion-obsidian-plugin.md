@@ -1657,3 +1657,142 @@ Obsidian → Settings → Community Plugins → toggle on "Notion Importer".
 
 1. Hover over article row in sidebar → small ↓ button appears
 2. Click ↓ → article imported without opening modal
+
+---
+
+### Task 12: Bug Fixes — Sidebar Article List Empty ✅ DONE (fixed in commit 23c1989)
+
+> **Context:** After expanding a page-type source in the sidebar, no articles appear. Two root causes identified.
+
+**Root Cause A — Wrong API endpoint for page sources:**
+`getPageChildren` calls `/blocks/{id}/children` which returns **block objects** (`object: 'block'`), not `NotionPage` objects. Child pages appear as blocks with `type: 'child_page'` and have no `properties` field — so `getPageTitle()` returns `'Untitled'` for all of them. The correct approach is to filter for `type: 'child_page'` blocks and map them to minimal page-like objects for display (or call `/pages/{block.id}` for each to get full metadata).
+
+**Root Cause B — Silent error swallowing in `loadItems`:**
+The `catch {}` block discards errors silently, so any API failure (bad permissions, network error) causes the list to appear empty with no feedback to the user. Must surface errors.
+
+**Files:**
+- Modify: `src/components/ArticleList.svelte`
+- Modify: `src/api/notion.ts` (add `getChildPages` method)
+
+- [ ] **Step 1: Add `getChildPages` to `src/api/notion.ts`**
+
+This method fetches `/blocks/{id}/children`, filters for `child_page` type blocks, and returns minimal page objects compatible with the existing display logic.
+
+```typescript
+// Add to NotionClient class
+async getChildPages(pageId: string, cursor?: string | null): Promise<NotionListResult<NotionPage>> {
+  let url = `${BASE_URL}/blocks/${pageId}/children?page_size=${PAGE_SIZE}`;
+  if (cursor) url += `&start_cursor=${cursor}`;
+  const res = await requestUrl({ url, method: 'GET', headers: this.headers });
+  const data = res.json as NotionListResult<{ id: string; type: string; child_page?: { title: string }; has_children: boolean }>;
+  const pages: NotionPage[] = data.results
+    .filter(b => b.type === 'child_page')
+    .map(b => ({
+      id: b.id,
+      object: 'page' as const,
+      url: `https://notion.so/${b.id.replace(/-/g, '')}`,
+      created_time: '',
+      last_edited_time: '',
+      parent: { type: 'page_id', page_id: pageId },
+      properties: {
+        title: { type: 'title', title: [{ plain_text: b.child_page?.title || 'Untitled' }] },
+      },
+    }));
+  return {
+    results: pages,
+    has_more: data.has_more,
+    next_cursor: data.next_cursor,
+  };
+}
+```
+
+- [ ] **Step 2: Run existing tests to confirm they still pass**
+
+Run: `pnpm test`
+Expected: 32 tests PASS.
+
+- [ ] **Step 3: Update `ArticleList.svelte` — use `getChildPages` for page sources, surface errors**
+
+In `loadItems`, replace `client.getPageChildren` with `client.getChildPages` for page-type sources, and add `errorMsg` state that shows in the template:
+
+```svelte
+<script lang="ts">
+  import { Notice } from 'obsidian';
+  import type { NotionSource, NotionObject, NotionPage } from '../types';
+  import { NotionClient, getPageTitle } from '../api/notion';
+  import { Importer } from '../importer';
+
+  export let source: NotionSource;
+  export let plugin: Record<string, unknown>;
+  export let onSelect: (item: NotionObject) => void;
+
+  let items: NotionObject[] = [];
+  let hasMore = false;
+  let cursor: string | null = null;
+  let loading = false;
+  let errorMsg = '';
+  let searchQuery = '';
+  let searchTimeout: ReturnType<typeof setTimeout>;
+
+  async function loadItems(reset = false) {
+    if (loading) return;
+    loading = true;
+    errorMsg = '';
+    if (reset) { items = []; cursor = null; }
+    try {
+      const client = new NotionClient((plugin.settings as { apiKey: string }).apiKey);
+      const result = source.type === 'database'
+        ? await client.queryDatabase(source.id, cursor)
+        : await client.getChildPages(source.id, cursor);
+      items = reset ? result.results : [...items, ...result.results];
+      hasMore = result.has_more;
+      cursor = result.next_cursor;
+    } catch (e) {
+      errorMsg = e instanceof Error ? e.message : 'Failed to load items. Check API key and permissions.';
+    } finally {
+      loading = false;
+    }
+  }
+
+  // ... rest of helpers unchanged ...
+
+  loadItems(true);
+</script>
+
+<div class="notion-article-list">
+  {#if source.type === 'database'}
+    <input ... />
+  {/if}
+
+  {#if errorMsg}
+    <p class="notion-empty-state" style="color: var(--text-error);">{errorMsg}</p>
+  {:else if loading && items.length === 0}
+    <p class="notion-empty-state">Loading…</p>
+  {:else if filteredItems().length === 0}
+    <p class="notion-empty-state">No items found.</p>
+  {:else}
+    {#each filteredItems() as item (item.id)}
+      ...
+    {/each}
+  {/if}
+</div>
+```
+
+- [ ] **Step 4: Build**
+
+Run: `pnpm build`
+Expected: `main.js` created, no errors.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add src/api/notion.ts src/components/ArticleList.svelte
+git commit -m "fix: use getChildPages for page sources, surface API errors in sidebar"
+```
+
+- [ ] **Step 6: Re-test in Obsidian**
+
+1. Copy updated `main.js` and `styles.css` to vault plugin folder, reload plugin
+2. Expand a page-type source → should show child page titles
+3. If API call fails → should show error message (not blank)
+4. Expand a database-type source → still works as before

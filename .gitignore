@@ -2,3 +2,6 @@ node_modules/
 .pnpm-store/
 main.js
 *.js.map
+
+data.json
+.cache/

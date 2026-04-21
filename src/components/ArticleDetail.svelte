@@ -1,14 +1,18 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { MarkdownRenderer } from 'obsidian';
+  import type NotionImporterPlugin from '../main';
   import type { NotionPage } from '../types';
   import { NotionClient, getPageTitle } from '../api/notion';
   import { convertBlocks } from '../converter/notion-to-md';
   import { Importer } from '../importer';
+  import { createLogger } from '../tools/logger';
 
   export let pageId: string;
-  export let plugin: Record<string, unknown>;
+  export let plugin: NotionImporterPlugin;
   export let onClose: (() => void) | null = null;
+
+  const logger = createLogger('article-detail');
 
   let page: NotionPage | null = null;
   let markdownContent = '';
@@ -27,14 +31,15 @@
     loading = true;
     errorMsg = '';
     try {
-      const client = new NotionClient((plugin.settings as { apiKey: string }).apiKey);
+      const client = new NotionClient(plugin.settings.apiKey);
       page = await client.getPage(pageId);
       const blocks = await client.getAllBlocks(pageId);
       markdownContent = convertBlocks(blocks);
       const found = await checkIfImported(page.id);
       isImported = found.exists;
       lastSynced = found.syncedAt;
-    } catch {
+    } catch (e) {
+      logger.error('loadContent failed', e);
       errorMsg = 'Failed to load article. Check your API key and connection.';
     } finally {
       loading = false;
@@ -48,12 +53,11 @@
   }
 
   async function checkIfImported(notionId: string): Promise<{ exists: boolean; syncedAt: string }> {
-    const settings = plugin.settings as { importFolder: string };
-    const app = plugin.app as { vault: { getFiles: () => Array<{ path: string; extension: string }>; read: (f: unknown) => Promise<string> } };
-    const files = app.vault.getFiles();
+    const settings = plugin.settings;
+    const files = plugin.app.vault.getFiles();
     for (const file of files) {
       if (!file.path.startsWith(settings.importFolder) || file.extension !== 'md') continue;
-      const content = await app.vault.read(file);
+      const content = await plugin.app.vault.read(file);
       if (content.includes(`notion_id: ${notionId}`)) {
         const match = content.match(/synced_at: (.+)/);
         return { exists: true, syncedAt: match ? match[1].trim() : '' };
@@ -66,7 +70,7 @@
     if (!page) return;
     importing = true;
     try {
-      const importer = new Importer(plugin.app as never, plugin.settings as never);
+      const importer = new Importer(plugin.app, plugin.settings);
       await importer.importPage(page);
       isImported = true;
       lastSynced = new Date().toISOString();
@@ -79,7 +83,7 @@
     if (!page) return;
     importing = true;
     try {
-      const importer = new Importer(plugin.app as never, plugin.settings as never);
+      const importer = new Importer(plugin.app, plugin.settings);
       await importer.syncPage(page);
       lastSynced = new Date().toISOString();
     } finally {

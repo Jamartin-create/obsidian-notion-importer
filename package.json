@@ -8,6 +8,7 @@
   },
   "devDependencies": {
     "@rollup/plugin-commonjs": "^25.0.7",
+    "@rollup/plugin-json": "^6.1.0",
     "@rollup/plugin-node-resolve": "^15.2.3",
     "@rollup/plugin-typescript": "^11.1.6",
     "@types/jest": "^29.5.12",
@@ -22,5 +23,8 @@
     "ts-jest": "^29.1.4",
     "tslib": "^2.6.3",
     "typescript": "^5.4.5"
+  },
+  "dependencies": {
+    "@notionhq/client": "^5.20.0"
   }
 }

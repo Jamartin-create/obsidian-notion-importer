@@ -2,18 +2,20 @@ export interface NotionImporterSettings {
   apiKey: string;
   selectedSources: NotionSource[];
   importFolder: string;
+  enableLogging: boolean;
 }
 
 export const DEFAULT_SETTINGS: NotionImporterSettings = {
-  apiKey: '',
+  apiKey: "",
   selectedSources: [],
-  importFolder: 'Notion',
+  importFolder: "Notion",
+  enableLogging: false,
 };
 
 export interface NotionSource {
   id: string;
   title: string;
-  type: 'page' | 'database';
+  type: "page" | "database";
 }
 
 export interface NotionPage {
@@ -22,14 +24,19 @@ export interface NotionPage {
   created_time: string;
   last_edited_time: string;
   properties: Record<string, NotionProperty>;
-  object: 'page';
-  parent: { type: string; database_id?: string; page_id?: string; workspace?: boolean };
+  object: "page";
+  parent: {
+    type: string;
+    database_id?: string;
+    page_id?: string;
+    workspace?: boolean;
+  };
 }
 
 export interface NotionDatabase {
   id: string;
   title: Array<{ plain_text: string }>;
-  object: 'database';
+  object: "database";
 }
 
 export type NotionObject = NotionPage | NotionDatabase;

@@ -1,12 +1,16 @@
 <script lang="ts">
   import { Notice } from 'obsidian';
+  import type NotionImporterPlugin from '../main';
   import type { NotionSource, NotionObject, NotionPage } from '../types';
   import { NotionClient, getPageTitle } from '../api/notion';
   import { Importer } from '../importer';
+  import { createLogger } from '../tools/logger';
 
   export let source: NotionSource;
-  export let plugin: Record<string, unknown>;
+  export let plugin: NotionImporterPlugin;
   export let onSelect: (item: NotionObject) => void;
+
+  const logger = createLogger('sidebar-list');
 
   let items: NotionObject[] = [];
   let hasMore = false;
@@ -22,12 +26,21 @@
       loading = true;
       errorMsg = '';
       if (reset) { items = []; cursor = null; }
-      const settings = plugin.settings as { apiKey: string } | undefined;
-      const apiKey = settings?.apiKey ?? '';
+      const cacheKey = `${source.type}:${source.id}:${cursor ?? 'root'}`;
+      const cached = plugin.getCachedSourceItems(cacheKey);
+      if (cached) {
+        const cachedItems = Array.isArray(cached.results) ? cached.results : [];
+        items = reset ? cachedItems : [...items, ...cachedItems];
+        hasMore = cached.has_more ?? false;
+        cursor = cached.next_cursor ?? null;
+        return;
+      }
+      const apiKey = plugin.settings.apiKey ?? '';
       const client = new NotionClient(apiKey);
       const result = source.type === 'database'
         ? await client.queryDatabase(source.id, cursor)
         : await client.getChildPages(source.id, cursor);
+      plugin.setCachedSourceItems(cacheKey, result);
       const newItems = Array.isArray(result?.results) ? result.results : [];
       items = reset ? newItems : [...items, ...newItems];
       hasMore = result?.has_more ?? false;
@@ -35,7 +48,7 @@
     } catch (e) {
       const msg = e instanceof Error ? e.message : typeof e === 'string' ? e : null;
       errorMsg = msg || 'Failed to load. Check API key and permissions.';
-      console.error('[NotionImporter] loadItems error:', e);
+      logger.error('loadItems failed', e);
     } finally {
       loading = false;
     }
@@ -63,16 +76,16 @@
 
   async function quickImport(item: NotionObject) {
     try {
-      const client = new NotionClient((plugin.settings as { apiKey: string }).apiKey);
+      const client = new NotionClient(plugin.settings.apiKey);
       const page = await client.getPage(item.id);
-      const importer = new Importer(plugin.app as never, plugin.settings as never);
+      const importer = new Importer(plugin.app, plugin.settings);
       await importer.importPage(page);
     } catch {
       new Notice('Import failed. Check your settings.');
     }
   }
 
-  loadItems(true).catch(e => console.error('[NotionImporter] init loadItems error:', e));
+  loadItems(true).catch(e => logger.error('initial loadItems failed', e));
 </script>
 
 <div class="notion-article-list">
