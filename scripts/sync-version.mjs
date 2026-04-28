@@ -1,3 +1,4 @@
+import { execSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,6 +29,8 @@ versionsJson[version] = manifestJson.minAppVersion;
 
 writeJson(manifestJsonPath, manifestJson);
 writeJson(versionsJsonPath, versionsJson);
+
+execSync("git add manifest.json versions.json", { cwd: rootDir, stdio: "inherit" });
 
 console.log(`Synchronized manifest.json and versions.json to version ${version}`);
 
