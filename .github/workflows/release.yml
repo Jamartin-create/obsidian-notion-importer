@@ -1,21 +1,45 @@
-name: Release
+name: Publish Release
 
 on:
-  push:
-    tags:
-      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      prerelease:
+        description: "是否发布为预发布版本"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
+  pull-requests: read
 
 jobs:
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
+  prepare_release:
+    runs-on: ubuntu-latest
+    outputs:
+      tag_name: ${{ steps.drafter.outputs.tag_name }}
+      release_name: ${{ steps.drafter.outputs.name }}
+      release_body: ${{ steps.drafter.outputs.body }}
+      resolved_version: ${{ steps.drafter.outputs.resolved_version }}
+
+    steps:
+      - name: Resolve draft release metadata
+        id: drafter
+        uses: release-drafter/release-drafter@v7
+        with:
+          config-name: release-drafter.yml
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  publish_release:
+    needs: prepare_release
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -28,28 +52,98 @@ jobs:
           node-version: 20
           cache: pnpm
 
+      - name: Validate resolved version
+        env:
+          RESOLVED_VERSION: ${{ needs.prepare_release.outputs.resolved_version }}
+        run: |
+          if [ -z "$RESOLVED_VERSION" ]; then
+            echo "Release Drafter did not resolve a version."
+            exit 1
+          fi
+
+      - name: Validate tag name format
+        env:
+          TAG_NAME: ${{ needs.prepare_release.outputs.tag_name }}
+          RESOLVED_VERSION: ${{ needs.prepare_release.outputs.resolved_version }}
+        run: |
+          if [ "$TAG_NAME" != "$RESOLVED_VERSION" ]; then
+            echo "Tag name ($TAG_NAME) does not match resolved version ($RESOLVED_VERSION)."
+            exit 1
+          fi
+
+          if [[ ! "$TAG_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Tag must match X.Y.Z for Obsidian community releases, got: $TAG_NAME"
+            exit 1
+          fi
+
+      - name: Validate package and manifest version
+        env:
+          RESOLVED_VERSION: ${{ needs.prepare_release.outputs.resolved_version }}
+        run: |
+          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          MANIFEST_VERSION=$(node -p "require('./manifest.json').version")
+
+          if [ "$PACKAGE_VERSION" != "$RESOLVED_VERSION" ]; then
+            echo "package.json version ($PACKAGE_VERSION) does not match Release Drafter version ($RESOLVED_VERSION)."
+            exit 1
+          fi
+
+          if [ "$MANIFEST_VERSION" != "$RESOLVED_VERSION" ]; then
+            echo "manifest.json version ($MANIFEST_VERSION) does not match Release Drafter version ($RESOLVED_VERSION)."
+            exit 1
+          fi
+
+      - name: Ensure tag does not already exist
+        env:
+          TAG_NAME: ${{ needs.prepare_release.outputs.tag_name }}
+        run: |
+          git fetch --tags
+          if git rev-parse "$TAG_NAME" >/dev/null 2>&1; then
+            echo "Tag already exists: $TAG_NAME"
+            exit 1
+          fi
+
+      - name: Create and push tag
+        env:
+          TAG_NAME: ${{ needs.prepare_release.outputs.tag_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG_NAME" -m "$TAG_NAME"
+          git push origin "$TAG_NAME"
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Validate tag format
-        run: |
-          if [[ ! "${GITHUB_REF_NAME}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "Tag must match vX.Y.Z, got: ${GITHUB_REF_NAME}"
-            exit 1
-          fi
+      - name: Run tests
+        run: pnpm test --runInBand
 
       - name: Build plugin
         run: pnpm build
 
       - name: Prepare release archives
+        env:
+          TAG_NAME: ${{ needs.prepare_release.outputs.tag_name }}
         run: |
           mkdir -p dist
-          zip -j "dist/obsidian-notion-importer-${GITHUB_REF_NAME}.zip" main.js styles.css manifest.json
-          tar -czf "dist/obsidian-notion-importer-${GITHUB_REF_NAME}.tar.gz" main.js styles.css manifest.json
+          cp manifest.json dist/manifest.json
+          cp main.js dist/main.js
+          cp styles.css dist/styles.css
+          zip -j "dist/obsidian-notion-importer-${TAG_NAME}.zip" main.js styles.css manifest.json
+          tar -czf "dist/obsidian-notion-importer-${TAG_NAME}.tar.gz" main.js styles.css manifest.json
 
-      - name: Create GitHub release
-        uses: softprops/action-gh-release@v2
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v3
         with:
+          tag_name: ${{ needs.prepare_release.outputs.tag_name }}
+          name: ${{ needs.prepare_release.outputs.release_name }}
+          body: ${{ needs.prepare_release.outputs.release_body }}
+          prerelease: ${{ inputs.prerelease }}
           files: |
-            dist/obsidian-notion-importer-${{ github.ref_name }}.zip
-            dist/obsidian-notion-importer-${{ github.ref_name }}.tar.gz
+            dist/manifest.json
+            dist/main.js
+            dist/styles.css
+            dist/obsidian-notion-importer-${{ needs.prepare_release.outputs.tag_name }}.zip
+            dist/obsidian-notion-importer-${{ needs.prepare_release.outputs.tag_name }}.tar.gz
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

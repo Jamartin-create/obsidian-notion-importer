@@ -4,7 +4,9 @@
   "scripts": {
     "dev": "rollup --config rollup.config.mjs -w",
     "build": "rollup --config rollup.config.mjs --environment BUILD:production",
-    "test": "jest"
+    "test": "jest",
+    "version:sync": "node scripts/sync-version.mjs",
+    "version": "pnpm run version:sync"
   },
   "devDependencies": {
     "@rollup/plugin-commonjs": "^25.0.7",
