@@ -13,21 +13,36 @@ describe('NotionClient', () => {
   });
 
   const mockResponse = (data: object) =>
-    mockRequestUrl.mockResolvedValue({ json: data });
+    mockRequestUrl.mockResolvedValue({
+      status: 200,
+      headers: {},
+      text: JSON.stringify(data),
+    });
 
   describe('search', () => {
     it('calls search endpoint with query and correct headers', async () => {
       mockResponse({ results: [], has_more: false, next_cursor: null });
       await client.search('my query');
-      expect(mockRequestUrl).toHaveBeenCalledWith({
+      expect(mockRequestUrl).toHaveBeenCalledWith(expect.objectContaining({
         url: 'https://api.notion.com/v1/search',
         method: 'POST',
-        headers: {
-          Authorization: 'Bearer test-api-key',
-          'Notion-Version': '2022-06-28',
-          'Content-Type': 'application/json',
+        contentType: 'application/json',
+        throw: false,
+      }));
+      const request = mockRequestUrl.mock.calls[0][0] as {
+        headers: Record<string, string>;
+        body: string;
+      };
+      expect(request.headers.authorization).toBe('Bearer test-api-key');
+      expect(request.headers['Notion-Version']).toBe('2026-03-11');
+      expect(request.headers['content-type']).toBe('application/json');
+      expect(JSON.parse(request.body)).toEqual({
+        query: 'my query',
+        page_size: 20,
+        sort: {
+          timestamp: 'last_edited_time',
+          direction: 'descending',
         },
-        body: JSON.stringify({ query: 'my query', page_size: 20 }),
       });
     });
 
@@ -55,7 +70,7 @@ describe('NotionClient', () => {
       await client.getPageChildren('page-id', 'cursor-123');
       expect(mockRequestUrl).toHaveBeenCalledWith(
         expect.objectContaining({
-          url: 'https://api.notion.com/v1/blocks/page-id/children?page_size=20&start_cursor=cursor-123',
+          url: 'https://api.notion.com/v1/blocks/page-id/children?start_cursor=cursor-123&page_size=20',
         })
       );
     });
@@ -67,7 +82,7 @@ describe('NotionClient', () => {
       await client.queryDatabase('db-id', null);
       expect(mockRequestUrl).toHaveBeenCalledWith(
         expect.objectContaining({
-          url: 'https://api.notion.com/v1/databases/db-id/query',
+          url: 'https://api.notion.com/v1/data_sources/db-id/query',
           method: 'POST',
         })
       );
@@ -89,6 +104,52 @@ describe('NotionClient', () => {
       mockResponse({ id: 'page-id', object: 'page', properties: {}, created_time: '', last_edited_time: '', url: '', parent: { type: 'workspace', workspace: true } });
       const page = await client.getPage('page-id');
       expect(page.id).toBe('page-id');
+    });
+  });
+
+  describe('getAllBlocks', () => {
+    it('hydrates nested child blocks recursively', async () => {
+      const getBlockChildren = jest.spyOn(client, 'getBlockChildren');
+      getBlockChildren
+        .mockResolvedValueOnce({
+          results: [
+            {
+              id: 'parent',
+              type: 'toggle',
+              has_children: true,
+              toggle: { rich_text: [{ plain_text: 'Parent', annotations: {} }] },
+            } as any,
+          ],
+          has_more: false,
+          next_cursor: null,
+        })
+        .mockResolvedValueOnce({
+          results: [
+            {
+              id: 'child',
+              type: 'paragraph',
+              has_children: false,
+              paragraph: { rich_text: [{ plain_text: 'Nested', annotations: {} }] },
+            } as any,
+          ],
+          has_more: false,
+          next_cursor: null,
+        });
+
+      const blocks = await client.getAllBlocks('root-page');
+
+      expect(getBlockChildren).toHaveBeenNthCalledWith(1, 'root-page', null);
+      expect(getBlockChildren).toHaveBeenNthCalledWith(2, 'parent', null);
+      expect(blocks).toEqual([
+        expect.objectContaining({
+          id: 'parent',
+          children: [
+            expect.objectContaining({
+              id: 'child',
+            }),
+          ],
+        }),
+      ]);
     });
   });
 });

@@ -150,6 +150,17 @@ export class NotionClient {
     );
   }
 
+  async getDatabase(databaseId: string): Promise<NotionDatabase> {
+    logger.debug("get data source request", { databaseId });
+    const response = await this.client.dataSources.retrieve({
+      data_source_id: databaseId,
+    });
+
+    return this.normalizeDataSourceObject(
+      response as unknown as Record<string, unknown>,
+    );
+  }
+
   async getBlockChildren(
     blockId: string,
     cursor?: string | null,
@@ -176,7 +187,9 @@ export class NotionClient {
 
     do {
       const result = await this.getBlockChildren(blockId, cursor);
-      blocks.push(...result.results);
+      for (const block of result.results) {
+        blocks.push(await this.hydrateBlockTree(block));
+      }
       cursor = result.has_more ? result.next_cursor : null;
     } while (cursor);
 
@@ -308,6 +321,7 @@ export class NotionClient {
       id: String(result.id),
       object: "database",
       title: title.length > 0 ? title : [{ plain_text: "Untitled" }],
+      properties: this.normalizeDataSourceProperties(result.properties),
     };
   }
 
@@ -319,6 +333,7 @@ export class NotionClient {
     const typedParent = parent as {
       type: string;
       database_id?: string;
+      data_source_id?: string;
       page_id?: string;
       workspace?: boolean;
     };
@@ -326,6 +341,7 @@ export class NotionClient {
     return {
       type: typedParent.type,
       database_id: typedParent.database_id,
+      data_source_id: typedParent.data_source_id,
       page_id: typedParent.page_id,
       workspace: typedParent.workspace,
     };
@@ -338,6 +354,47 @@ export class NotionClient {
       type: String(block.type ?? "unknown"),
       has_children: Boolean(block.has_children),
     } as NotionBlock;
+  }
+
+  private normalizeDataSourceProperties(
+    properties: unknown,
+  ): NotionDatabase["properties"] {
+    if (!properties || typeof properties !== "object") return undefined;
+
+    const entries = Object.entries(properties as Record<string, unknown>).map(
+      ([key, value]) => {
+        const property = value as { name?: string; type?: string } | undefined;
+        return [
+          key,
+          {
+            name: property?.name ?? key,
+            type: property?.type ?? "unknown",
+          },
+        ] as const;
+      },
+    );
+
+    return Object.fromEntries(entries);
+  }
+
+  private async hydrateBlockTree(block: NotionBlock): Promise<NotionBlock> {
+    if (!block.has_children) return block;
+
+    const children: NotionBlock[] = [];
+    let cursor: string | null = null;
+
+    do {
+      const result = await this.getBlockChildren(block.id, cursor);
+      for (const child of result.results) {
+        children.push(await this.hydrateBlockTree(child));
+      }
+      cursor = result.has_more ? result.next_cursor : null;
+    } while (cursor);
+
+    return {
+      ...block,
+      children,
+    };
   }
 }
 

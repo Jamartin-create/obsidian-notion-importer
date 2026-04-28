@@ -13,6 +13,10 @@ function block(type: string, content: Record<string, unknown>): NotionBlock {
   return { id: 'id', type, has_children: false, [type]: content };
 }
 
+function blockWithChildren(type: string, content: Record<string, unknown>, children: NotionBlock[]): NotionBlock {
+  return { id: 'id', type, has_children: true, children, [type]: content };
+}
+
 describe('richTextToMarkdown', () => {
   it('returns plain text unchanged', () => {
     expect(richTextToMarkdown([rt('hello')])).toBe('hello');
@@ -34,6 +38,12 @@ describe('richTextToMarkdown', () => {
   });
   it('returns empty string for empty array', () => {
     expect(richTextToMarkdown([])).toBe('');
+  });
+  it('renders links and underline', () => {
+    expect(richTextToMarkdown([{
+      ...rt('docs', { underline: true }),
+      href: 'https://example.com',
+    }])).toBe('[<u>docs</u>](https://example.com)');
   });
 });
 
@@ -81,7 +91,7 @@ describe('convertBlock', () => {
       .toBe('![](https://s3.aws.com/a.png)\n\n');
   });
   it('unsupported block type degrades gracefully', () => {
-    expect(convertBlock(block('toggle', { rich_text: [] }))).toBe('> [unsupported block: toggle]\n\n');
+    expect(convertBlock(block('unsupported_widget', {}))).toBe('> [unsupported block: unsupported_widget]\n\n');
   });
 });
 
@@ -93,11 +103,61 @@ describe('convertBlocks', () => {
     ];
     expect(convertBlocks(blocks)).toBe('# Title\n\nBody\n\n');
   });
+
+  it('renders nested bulleted lists', () => {
+    const blocks = [
+      blockWithChildren('bulleted_list_item', { rich_text: [rt('Parent')] }, [
+        block('paragraph', { rich_text: [rt('Nested paragraph')] }),
+        block('bulleted_list_item', { rich_text: [rt('Child')] }),
+      ]),
+    ];
+    expect(convertBlocks(blocks)).toBe('- Parent\n  Nested paragraph\n\n  - Child\n\n');
+  });
+
+  it('renders toggles with nested content', () => {
+    const blocks = [
+      blockWithChildren('toggle', { rich_text: [rt('Details')] }, [
+        block('paragraph', { rich_text: [rt('Inside')] }),
+      ]),
+    ];
+    expect(convertBlocks(blocks)).toBe('- Details\n  Inside\n\n\n');
+  });
+
+  it('renders callouts and tables', () => {
+    const callout = blockWithChildren('callout', {
+      rich_text: [rt('Remember this')],
+      icon: { type: 'emoji', emoji: '💡' },
+    }, [
+      block('paragraph', { rich_text: [rt('Nested note')] }),
+    ]);
+    const table = blockWithChildren('table', {}, [
+      block('table_row', { cells: [[rt('Name')], [rt('Status')]] }),
+      block('table_row', { cells: [[rt('Alpha')], [rt('Open')]] }),
+    ]);
+
+    expect(convertBlocks([callout, table])).toBe(
+      '> 💡 Remember this\n\n>   Nested note\n\n| Name | Status |\n| --- | --- |\n| Alpha | Open |\n\n'
+    );
+  });
+
+  it('renders bookmarks and equations', () => {
+    expect(convertBlocks([
+      block('bookmark', { url: 'https://example.com' }),
+      block('equation', { expression: 'E=mc^2' }),
+    ])).toBe('[https://example.com](https://example.com)\n\n$E=mc^2$\n\n');
+  });
 });
 
 describe('buildFrontMatter', () => {
   it('produces valid front matter', () => {
-    const result = buildFrontMatter('abc-123', 'https://notion.so/page', '2024-01-01T00:00:00.000Z');
-    expect(result).toBe('---\nnotion_id: abc-123\nnotion_url: https://notion.so/page\nsynced_at: 2024-01-01T00:00:00.000Z\n---\n\n');
+    const result = buildFrontMatter({
+      notion_id: 'abc-123',
+      notion_url: 'https://notion.so/page',
+      synced_at: '2024-01-01T00:00:00.000Z',
+      Title: 'Hello world',
+      Tags: ['alpha', 'beta'],
+      archived: false,
+    });
+    expect(result).toBe('---\nnotion_id: abc-123\nnotion_url: https://notion.so/page\nsynced_at: 2024-01-01T00:00:00.000Z\nTitle: "Hello world"\nTags: [alpha, beta]\narchived: false\n---\n\n');
   });
 });

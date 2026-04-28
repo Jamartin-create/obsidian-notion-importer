@@ -12,7 +12,7 @@
     "verbatimModuleSyntax": true,
     "strict": true,
     "lib": ["ES6", "DOM"],
-    "types": ["node", "jest"]
+    "types": ["node", "jest", "svelte"]
   },
   "include": ["src/**/*.ts", "src/**/*.svelte", "tests/**/*.ts"]
 }
