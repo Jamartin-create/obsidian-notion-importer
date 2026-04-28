@@ -14,6 +14,12 @@ export class Plugin {
   };
 }
 
+export class TFile {
+  path = '';
+  extension = '';
+  basename = '';
+}
+
 export class ItemView {
   contentEl: any = { empty: jest.fn(), createEl: jest.fn() };
 }
