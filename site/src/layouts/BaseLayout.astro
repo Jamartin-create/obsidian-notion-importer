@@ -1,0 +1,72 @@
+---
+import "../styles/global.css";
+
+interface Props {
+  title: string;
+  description: string;
+  lang: "en" | "zh-CN";
+  path: "/" | "/zh-cn/";
+}
+
+const { title, description, lang, path } = Astro.props;
+const canonical = new URL(path, Astro.site);
+const isChinese = lang === "zh-CN";
+const homeHref = "./";
+const langSwitchHref = isChinese ? "../" : "zh-cn/";
+const repoUrl = "https://github.com/Jamartin-create/obsidian-notion-importer";
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical.toString()} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonical.toString()} />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="site-header">
+        <a class="brand" href={homeHref}>
+          <span class="brand-mark">N</span>
+          <span class="brand-copy">
+            <strong>Notion Importer</strong>
+            <small>{isChinese ? "Obsidian 插件官网" : "Obsidian plugin site"}</small>
+          </span>
+        </a>
+
+        <nav class="site-nav">
+          <a href="#features">{isChinese ? "功能" : "Features"}</a>
+          <a href="#workflow">{isChinese ? "流程" : "Workflow"}</a>
+          <a href="#install">{isChinese ? "安装" : "Install"}</a>
+          <a href={repoUrl} target="_blank" rel="noreferrer">
+            GitHub
+          </a>
+          <a class="lang-switch" href={langSwitchHref}>
+            {isChinese ? "EN" : "中文"}
+          </a>
+        </nav>
+      </header>
+
+      <main>
+        <slot />
+      </main>
+
+      <footer class="site-footer">
+        <p>
+          Notion Importer · {isChinese ? "将 Notion 内容导入 Obsidian，并保存为真正的 Markdown。" : "Bring Notion content into Obsidian as real Markdown."}
+        </p>
+        <div class="footer-links">
+          <a href={repoUrl} target="_blank" rel="noreferrer">GitHub</a>
+          <a href={`${repoUrl}/releases`} target="_blank" rel="noreferrer">Releases</a>
+          <a href={`${repoUrl}/blob/main/LICENSE`} target="_blank" rel="noreferrer">MIT</a>
+        </div>
+      </footer>
+    </div>
+  </body>
+</html>

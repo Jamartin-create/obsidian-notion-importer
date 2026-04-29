@@ -1,0 +1,230 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+---
+
+<BaseLayout
+  title="Notion Importer for Obsidian"
+  description="在 Obsidian 中浏览 Notion 页面和数据库，预览转换后的 Markdown，再导入并按 notion_id 同步。"
+  lang="zh-CN"
+  path="/zh-cn/"
+>
+  <section class="hero-card">
+    <div class="hero-grid">
+      <div class="hero-copy">
+        <span class="eyebrow">Notion -> Obsidian -> Markdown</span>
+        <h1>把 Notion 内容带进 Obsidian，并保存为真正的 Markdown。</h1>
+        <p>
+          Notion Importer 允许你在 Obsidian 内浏览已共享的 Notion 页面和数据库，先预览转换结果，再导入为本地 Markdown 文件；
+          后续如果源页面有更新，还可以通过 <span class="inline-code">notion_id</span> 做定向同步。
+        </p>
+        <div class="hero-actions">
+          <a class="button" href="#install">开始使用</a>
+          <a class="button-secondary" href="https://github.com/Jamartin-create/obsidian-notion-importer" target="_blank" rel="noreferrer">
+            查看 GitHub
+          </a>
+        </div>
+        <div class="mini-links">
+          <span>Obsidian >= 0.15.0</span>
+          <span>需要 Notion Integration Token</span>
+          <span>MIT 协议</span>
+        </div>
+      </div>
+
+      <div class="mockup-shell" aria-label="插件预览">
+        <div class="mockup-top">
+          <span class="mockup-dot"></span>
+          <span class="mockup-dot"></span>
+          <span class="mockup-dot"></span>
+        </div>
+        <div class="mockup-body">
+          <aside class="mockup-sidebar">
+            <h3>数据源</h3>
+            <ul class="mockup-list">
+              <li>产品文档</li>
+              <li>周报归档</li>
+              <li>内容日历</li>
+            </ul>
+          </aside>
+          <div class="mockup-main">
+            <span class="mockup-chip">导入前先预览</span>
+            <h3>导入后的 frontmatter</h3>
+            <div class="code-preview">
+              <code>{`---
+notion_id: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+notion_url: https://www.notion.so/...
+synced_at: 2026-04-21T12:34:56.000Z
+---
+
+# 周报记录
+
+- 从 Notion 拉取页面
+- 转换为 Markdown
+- 通过 notion_id 定向同步`}</code>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section-block" id="features">
+    <div class="section-heading">
+      <span class="eyebrow">核心能力</span>
+      <h2>为归档、迁移和持续同步而设计。</h2>
+      <p>
+        这个插件适合把 Notion 当作写作来源、把 Obsidian 当作本地 Markdown 知识库来长期维护的场景。
+      </p>
+    </div>
+    <div class="feature-grid">
+      <article class="feature-card">
+        <h3>在 Obsidian 内直接浏览</h3>
+        <p>通过专属侧边栏查看配置好的 Notion 页面和数据库，无需来回切换应用。</p>
+      </article>
+      <article class="feature-card">
+        <h3>导入前预览 Markdown</h3>
+        <p>先看转换结果，再决定导入新文件还是更新已有笔记，减少不可控导入。</p>
+      </article>
+      <article class="feature-card">
+        <h3>感知数据库结构</h3>
+        <p>数据库下的页面可自动归档到专属目录，并按需要生成对应的 <code>.base</code> 文件。</p>
+      </article>
+      <article class="feature-card">
+        <h3>按 notion_id 同步</h3>
+        <p>导入后的 frontmatter 会保存来源元数据，让后续同步定位明确、行为稳定。</p>
+      </article>
+      <article class="feature-card">
+        <h3>覆盖常用 Block 类型</h3>
+        <p>已支持段落、标题、列表、Callout、代码块、表格、媒体、公式、书签、Embed 等常见内容。</p>
+      </article>
+      <article class="feature-card">
+        <h3>缓存与调试日志</h3>
+        <p>侧边栏请求结果会缓存 5 分钟，同时提供可选调试日志，便于排查接入问题。</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="section-block" id="workflow">
+    <div class="section-heading">
+      <span class="eyebrow">工作流</span>
+      <h2>从云端文档到本地笔记，路径尽量短。</h2>
+      <p>
+        这个插件更强调可理解、可审计的导入流程，而不是隐藏细节的黑盒同步。
+      </p>
+    </div>
+    <div class="workflow-grid">
+      <article class="workflow-card">
+        <div class="step">1</div>
+        <h3>连接 Notion</h3>
+        <p>在插件设置中填入 Notion integration token，并直接验证连通性。</p>
+      </article>
+      <article class="workflow-card">
+        <div class="step">2</div>
+        <h3>添加页面或数据库</h3>
+        <p>把需要浏览和导入的 Notion 页面、数据库加入侧边栏数据源。</p>
+      </article>
+      <article class="workflow-card">
+        <div class="step">3</div>
+        <h3>预览并导入</h3>
+        <p>先检查转换后的 Markdown，再将结果保存到你设置的 Obsidian 目录中。</p>
+      </article>
+      <article class="workflow-card">
+        <div class="step">4</div>
+        <h3>后续按需同步</h3>
+        <p>当源页面变化后，可以通过已保存的 <code>notion_id</code> 原地更新本地文件。</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="section-block">
+    <div class="section-card">
+      <div class="section-heading">
+        <span class="eyebrow">为什么值得用</span>
+        <h2>重点不是导出一次，而是把最终产物留在 Markdown 里。</h2>
+        <p>
+          目标并不只是把内容从 Notion 搬出来，而是让 Obsidian 中保留一份可继续编辑、保留来源关系、可长期维护的 Markdown 副本。
+        </p>
+      </div>
+      <div class="proof-grid">
+        <div>
+          <span class="stat-chip">保留来源关系</span>
+          <ul class="proof-list">
+            <li>frontmatter 中保存 <code>notion_id</code>、来源 URL 和同步时间。</li>
+            <li>为后续更新保留稳定的匹配依据。</li>
+            <li>文件命名偏实用，适合长期维护笔记。</li>
+          </ul>
+        </div>
+        <div>
+          <span class="stat-chip">适合数据库内容</span>
+          <ul class="proof-list">
+            <li>支持导入数据库下的页面。</li>
+            <li>可在导入目录下建立对应的分组结构。</li>
+            <li>需要时会生成相关的 <code>.base</code> 文件。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section-block" id="install">
+    <div class="section-heading">
+      <span class="eyebrow">安装方式</span>
+      <h2>先提供两条路径。</h2>
+      <p>
+        如果后续进入 Obsidian Community Plugins，就走插件市场；当前也可以直接从 Release 手动安装。
+      </p>
+    </div>
+    <div class="install-grid">
+      <article class="install-card">
+        <h3>社区插件安装</h3>
+        <ol>
+          <li>打开 <code>设置 -> 第三方插件</code>。</li>
+          <li>如有需要，关闭受限模式。</li>
+          <li>搜索 <code>Notion Importer</code>。</li>
+          <li>安装并启用插件。</li>
+        </ol>
+      </article>
+      <article class="install-card">
+        <h3>手动安装</h3>
+        <ol>
+          <li>从最新 Release 下载 <code>main.js</code>、<code>manifest.json</code>、<code>styles.css</code>。</li>
+          <li>复制到 <code>.obsidian/plugins/obsidian-notion-importer/</code>。</li>
+          <li>在 Obsidian 设置中启用插件。</li>
+          <li>填写 Notion token，并配置导入目录。</li>
+        </ol>
+      </article>
+    </div>
+  </section>
+
+  <section class="section-block">
+    <div class="section-heading">
+      <span class="eyebrow">常见问题</span>
+      <h2>第一版先回答最核心的问题。</h2>
+    </div>
+    <div class="faq-grid">
+      <article class="faq-card">
+        <ul class="faq-list">
+          <li>
+            <strong>支持 Notion 数据库吗？</strong>
+            支持。数据库下的页面可以浏览、导入，并按数据库名称归档到独立目录。
+          </li>
+          <li>
+            <strong>是否支持双向同步？</strong>
+            目前不是双向同步模型，而是从 Notion 导入到 Obsidian，并支持之后重新从 Notion 同步覆盖本地文件。
+          </li>
+        </ul>
+      </article>
+      <article class="faq-card">
+        <ul class="faq-list">
+          <li>
+            <strong>使用前需要准备什么？</strong>
+            你需要一个有效的 Notion integration token，并确保目标页面或数据库已共享给该 integration。
+          </li>
+          <li>
+            <strong>不支持的 Block 会怎样处理？</strong>
+            当前不支持的 Block 会以可见占位符形式写入，方便你快速发现兼容性缺口。
+          </li>
+        </ul>
+      </article>
+    </div>
+  </section>
+</BaseLayout>

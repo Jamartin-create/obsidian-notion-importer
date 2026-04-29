@@ -1,0 +1,233 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+
+<BaseLayout
+  title="Notion Importer for Obsidian"
+  description="Browse Notion pages and databases inside Obsidian, preview them as Markdown, then import and sync with notion_id."
+  lang="en"
+  path="/"
+>
+  <section class="hero-card">
+    <div class="hero-grid">
+      <div class="hero-copy">
+        <span class="eyebrow">Notion -> Obsidian -> Markdown</span>
+        <h1>Bring Notion into Obsidian, as real Markdown.</h1>
+        <p>
+          Notion Importer lets you browse shared Notion pages and databases inside Obsidian,
+          preview the converted result, then import clean Markdown files you can keep editing
+          locally and sync later by <span class="inline-code">notion_id</span>.
+        </p>
+        <div class="hero-actions">
+          <a class="button" href="#install">Get Started</a>
+          <a class="button-secondary" href="https://github.com/Jamartin-create/obsidian-notion-importer" target="_blank" rel="noreferrer">
+            View on GitHub
+          </a>
+        </div>
+        <div class="mini-links">
+          <span>Obsidian >= 0.15.0</span>
+          <span>Notion Integration Token</span>
+          <span>MIT Licensed</span>
+        </div>
+      </div>
+
+      <div class="mockup-shell" aria-label="Plugin preview">
+        <div class="mockup-top">
+          <span class="mockup-dot"></span>
+          <span class="mockup-dot"></span>
+          <span class="mockup-dot"></span>
+        </div>
+        <div class="mockup-body">
+          <aside class="mockup-sidebar">
+            <h3>Sources</h3>
+            <ul class="mockup-list">
+              <li>Engineering Wiki</li>
+              <li>Weekly Notes</li>
+              <li>Content Calendar</li>
+            </ul>
+          </aside>
+          <div class="mockup-main">
+            <span class="mockup-chip">Preview before import</span>
+            <h3>Imported frontmatter</h3>
+            <div class="code-preview">
+              <code>{`---
+notion_id: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+notion_url: https://www.notion.so/...
+synced_at: 2026-04-21T12:34:56.000Z
+---
+
+# Weekly Notes
+
+- Pull pages from Notion
+- Convert blocks to Markdown
+- Sync updates by notion_id`}</code>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section-block" id="features">
+    <div class="section-heading">
+      <span class="eyebrow">Core features</span>
+      <h2>Designed for archive, migration, and ongoing sync.</h2>
+      <p>
+        The plugin is built for users who write in Notion but want durable local Markdown inside
+        Obsidian without losing the original source relationship.
+      </p>
+    </div>
+    <div class="feature-grid">
+      <article class="feature-card">
+        <h3>Browse inside Obsidian</h3>
+        <p>Open a dedicated sidebar and inspect configured Notion pages or databases without leaving your vault.</p>
+      </article>
+      <article class="feature-card">
+        <h3>Preview Markdown before import</h3>
+        <p>See the converted content first, then choose whether to import or update an existing note.</p>
+      </article>
+      <article class="feature-card">
+        <h3>Database-aware import</h3>
+        <p>Database pages are grouped into dedicated folders and can generate a matching <code>.base</code> file.</p>
+      </article>
+      <article class="feature-card">
+        <h3>Sync by notion_id</h3>
+        <p>Imported notes keep source metadata in frontmatter, which makes later sync updates deterministic.</p>
+      </article>
+      <article class="feature-card">
+        <h3>Practical block coverage</h3>
+        <p>Paragraphs, headings, lists, callouts, code, tables, media, equations, bookmarks, embeds, and more.</p>
+      </article>
+      <article class="feature-card">
+        <h3>Cache and logging support</h3>
+        <p>Sidebar responses are cached for 5 minutes, and optional debug logging helps during setup and troubleshooting.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="section-block" id="workflow">
+    <div class="section-heading">
+      <span class="eyebrow">Workflow</span>
+      <h2>A short path from cloud docs to local notes.</h2>
+      <p>
+        The plugin favors a simple, auditable import flow instead of an opaque sync engine.
+      </p>
+    </div>
+    <div class="workflow-grid">
+      <article class="workflow-card">
+        <div class="step">1</div>
+        <h3>Connect Notion</h3>
+        <p>Add your Notion integration token and verify the connection directly in plugin settings.</p>
+      </article>
+      <article class="workflow-card">
+        <div class="step">2</div>
+        <h3>Add pages or databases</h3>
+        <p>Choose one or more Notion sources that should appear in the sidebar for browsing and import.</p>
+      </article>
+      <article class="workflow-card">
+        <div class="step">3</div>
+        <h3>Preview and import</h3>
+        <p>Inspect the generated Markdown before import, then save it into your vault under the configured folder.</p>
+      </article>
+      <article class="workflow-card">
+        <div class="step">4</div>
+        <h3>Sync later when needed</h3>
+        <p>When the source page changes, sync the local file in place by matching the stored <code>notion_id</code>.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="section-block">
+    <div class="section-card">
+      <div class="section-heading">
+        <span class="eyebrow">Why this plugin</span>
+        <h2>Keep the final artifact in Markdown, not in a proprietary export folder.</h2>
+        <p>
+          The point is not only moving content out of Notion once. It is keeping an editable,
+          source-aware Markdown copy in your Obsidian vault that remains useful over time.
+        </p>
+      </div>
+      <div class="proof-grid">
+        <div>
+          <span class="stat-chip">Source-aware import</span>
+          <ul class="proof-list">
+            <li>Stores <code>notion_id</code>, source URL, and sync time in frontmatter.</li>
+            <li>Preserves a repeatable path for future updates.</li>
+            <li>Keeps file naming practical for long-term note maintenance.</li>
+          </ul>
+        </div>
+        <div>
+          <span class="stat-chip">Database-friendly structure</span>
+          <ul class="proof-list">
+            <li>Supports importing pages that belong to databases.</li>
+            <li>Creates a matching folder layout under the import root.</li>
+            <li>Generates a related <code>.base</code> file when needed.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section-block" id="install">
+    <div class="section-heading">
+      <span class="eyebrow">Install</span>
+      <h2>Two ways to start.</h2>
+      <p>
+        Use the Community Plugins directory once published there, or install manually from the release assets.
+      </p>
+    </div>
+    <div class="install-grid">
+      <article class="install-card">
+        <h3>Community Plugins</h3>
+        <ol>
+          <li>Open <code>Settings -> Community plugins</code>.</li>
+          <li>Disable restricted mode if required.</li>
+          <li>Search for <code>Notion Importer</code>.</li>
+          <li>Install and enable the plugin.</li>
+        </ol>
+      </article>
+      <article class="install-card">
+        <h3>Manual install</h3>
+        <ol>
+          <li>Download <code>main.js</code>, <code>manifest.json</code>, and <code>styles.css</code> from the latest release.</li>
+          <li>Copy them into <code>.obsidian/plugins/obsidian-notion-importer/</code>.</li>
+          <li>Enable the plugin from Obsidian settings.</li>
+          <li>Add your Notion token and configure an import folder.</li>
+        </ol>
+      </article>
+    </div>
+  </section>
+
+  <section class="section-block">
+    <div class="section-heading">
+      <span class="eyebrow">FAQ</span>
+      <h2>What people usually ask first.</h2>
+    </div>
+    <div class="faq-grid">
+      <article class="faq-card">
+        <ul class="faq-list">
+          <li>
+            <strong>Does it support Notion databases?</strong>
+            Yes. Database-backed pages can be browsed, imported, and grouped into database-specific folders.
+          </li>
+          <li>
+            <strong>Does it do full two-way sync?</strong>
+            No. The current model is source-to-local import and later re-sync from Notion into Obsidian.
+          </li>
+        </ul>
+      </article>
+      <article class="faq-card">
+        <ul class="faq-list">
+          <li>
+            <strong>What do I need from Notion?</strong>
+            A valid integration token, and the target pages or databases must be shared with that integration.
+          </li>
+          <li>
+            <strong>What happens with unsupported blocks?</strong>
+            Unsupported block types are rendered as a visible placeholder so you can detect gaps quickly.
+          </li>
+        </ul>
+      </article>
+    </div>
+  </section>
+</BaseLayout>
