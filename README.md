@@ -1,24 +1,28 @@
 # Notion Importer
 
-An Obsidian plugin for browsing Notion content and importing selected pages into your vault as Markdown.
+Browse Notion pages and databases inside Obsidian, then import selected pages into your vault as Markdown.
 
 中文说明见 [README.zh-CN.md](./README.zh-CN.md).
 
-## Features
+## 1. Plugin Overview
+
+Notion Importer is an Obsidian plugin for teams or individuals who write in Notion but want to archive, sync, and continue editing content in Obsidian.
+
+Core workflow:
 
 - Connect to Notion with an integration token
-- Search and add Notion pages or databases as sidebar sources
-- Browse source content from an Obsidian sidebar
-- Import a Notion page into your vault as Markdown
-- Sync an already imported page by matching `notion_id` in frontmatter
-- Cache sidebar source results for 5 minutes to reduce repeated API requests
-- Optional debug logging in the Obsidian developer console
+- Add one or more Notion pages or databases as sidebar sources
+- Browse source content from a custom Obsidian sidebar
+- Preview page content before import
+- Import pages into your vault as Markdown
+- Sync imported pages later by matching `notion_id` in frontmatter
 
-## How It Works
+For database-backed pages, the plugin also creates:
 
-Imported notes are saved into the configured vault folder, which defaults to `Notion/`.
+- a `.base` file in the import root
+- a dedicated folder under `Notion/source/<Database Name>/`
 
-Each imported file includes frontmatter like this:
+Imported notes include frontmatter like:
 
 ```yaml
 ---
@@ -28,119 +32,189 @@ synced_at: 2026-04-21T12:34:56.000Z
 ---
 ```
 
-When you sync a page again, the plugin looks for an existing Markdown file in the import folder containing the same `notion_id`, then updates that file in place.
+## 2. Installation
 
-## Supported Block Types
+### Requirements
 
-The current Markdown converter supports:
+- Obsidian `>= 0.15.0`
+- A valid Notion integration token
+- The target Notion pages or databases must be shared with that integration
+
+### Install from Obsidian Community Plugins
+
+If this plugin is published to the Obsidian Community Plugins directory:
+
+1. Open **Settings → Community plugins**
+2. Disable **Restricted mode**
+3. Search for `Notion Importer`
+4. Install and enable the plugin
+
+### Manual Installation
+
+For local development or manual installation:
+
+1. Run `pnpm install`
+2. Run `pnpm build`
+3. Copy `main.js`, `manifest.json`, and `styles.css` to:
+   `.obsidian/plugins/obsidian-notion-importer/`
+4. Open **Settings → Community plugins**
+5. Disable **Restricted mode** if needed
+6. Enable **Notion Importer**
+
+## 3. Features
+
+- **Notion connection**
+  Use a Notion integration token and verify it directly from the settings tab.
+- **Source management**
+  Search and add Notion pages or databases as sidebar sources.
+- **Sidebar browsing**
+  Open a dedicated Obsidian sidebar and browse configured sources without leaving your vault.
+- **Markdown preview**
+  Preview converted page content before importing.
+- **Page import**
+  Import a Notion page into your configured vault folder as a Markdown file.
+- **Page sync**
+  Re-sync a previously imported page by locating an existing file with the same `notion_id`.
+- **Database-aware import**
+  When a page belongs to a Notion database, the plugin creates a related `.base` file and stores notes in a database-specific folder.
+- **Request caching**
+  Sidebar source results are cached for 5 minutes to reduce repeated Notion API requests.
+- **Debug logging**
+  Optional logs can be printed in the Obsidian developer console.
+
+### Supported Commands and Entry Points
+
+- Ribbon icon: `Open Notion Sidebar`
+- Command palette command: `Open Notion Sidebar`
+
+### Supported Block Types
+
+Current Markdown conversion supports:
 
 - Paragraph
 - Heading 1 / 2 / 3
 - Bulleted list item
 - Numbered list item
 - To-do
+- Toggle
 - Code block
 - Quote
+- Callout
 - Divider
 - Image
+- Video
+- File
+- PDF
+- Bookmark
+- Embed
+- Equation
+- Child page placeholder
+- Table of contents placeholder
+- Table
 
-Unsupported Notion blocks are rendered as a Markdown quote placeholder:
+Unsupported Notion blocks are rendered as:
 
 ```md
 > [unsupported block: block_type]
 ```
 
-## Requirements
+## 4. Configuration
 
-- Obsidian `>= 0.15.0`
-- A Notion integration token
-- The relevant Notion pages or databases must be shared with that integration
+Open **Settings → Notion Importer** and configure:
 
-## Setup
+- `Notion API Key`
+  Your Notion integration token. The UI provides a `Verify` button to test connectivity.
+- `Import Folder`
+  The vault folder where imported Markdown files are stored. Default: `Notion`
+- `Enable Logging`
+  Prints plugin debug logs to the Obsidian developer console.
+- `Notion Sources`
+  The list of Notion pages and databases shown in the sidebar.
 
-### 1. Create a Notion integration
+### Default Behavior
 
-1. Open the Notion integrations page.
-2. Create an internal integration.
-3. Copy the integration token. It should start with `secret_`.
-4. Share the pages or databases you want to import with that integration.
+- Imported files are saved under the configured import folder
+- Sync updates the existing file in place when the same `notion_id` is found
+- Database pages are grouped into `source/<Database Name>/`
+- File names are generated from the Notion page title
+- An ID suffix is appended when needed to avoid name collisions
 
-### 2. Install the plugin in Obsidian
+## 5. Usage Examples
 
-For local development or manual installation:
+### Example: Import a single Notion page
 
-1. Build the plugin.
-2. Copy `main.js`, `manifest.json`, and `styles.css` into:
-   `.obsidian/plugins/obsidian-notion-importer/`
-3. Enable **Notion Importer** in Obsidian community plugins.
+1. Add your API key in plugin settings
+2. Add a Notion page as a source
+3. Run `Open Notion Sidebar`
+4. Select the page and preview it
+5. Click `Import`
 
-### 3. Configure the plugin
+### Example: Sync an existing imported page
 
-Open **Settings -> Notion Importer** and configure:
+1. Open the sidebar
+2. Open a page that was already imported before
+3. Click `Sync Update`
+4. The plugin updates the existing Markdown file by matching `notion_id`
 
-- `Notion API Key`: your Notion integration token
-- `Import Folder`: where imported Markdown files should be stored
-- `Enable Logging`: enables debug logs in the developer console
-- `Notion Sources`: pages and databases shown in the sidebar
+### Example: Use a Notion database as a content source
 
-After entering the API key, use the `Verify` button to test the connection.
+1. Add a Notion database as a source
+2. Expand it in the sidebar
+3. Import pages from that database
+4. The plugin creates:
+   - `<Import Folder>/<Database Name>.base`
+   - `<Import Folder>/source/<Database Name>/PageName_xxxxxxxx.md`
 
-## Usage
+## 6. Development and Contributing
 
-1. Open the Notion sidebar from the ribbon icon or the `Open Notion Sidebar` command.
-2. Add one or more Notion sources in plugin settings.
-3. Browse pages from the sidebar.
-4. Import or sync a page into your vault.
+### Local Development
 
-## Development
-
-### Install dependencies
+Install dependencies:
 
 ```bash
 pnpm install
 ```
 
-### Start development build
+Start development build:
 
 ```bash
 pnpm dev
 ```
 
-### Production build
+Create a production build:
 
 ```bash
 pnpm build
 ```
 
-### Run tests
+Run tests:
 
 ```bash
 pnpm test
 ```
 
-## Project Structure
+### Project Structure
 
 ```text
 src/
   api/          Notion API client and Obsidian transport adapter
   components/   Svelte sidebar UI
-  converter/    Notion block to Markdown conversion
+  converter/    Notion block and property to Markdown/frontmatter conversion
   modals/       Obsidian modal dialogs
   tools/        Logger utilities
   views/        Custom Obsidian sidebar view
-  importer.ts   File import and sync logic
+  importer.ts   Import and sync logic
   main.ts       Plugin entrypoint
   settings.ts   Plugin settings tab
 ```
 
-## Known Limitations
+### Contribution Notes
 
-- Only a subset of Notion block types are converted to Markdown
-- Nested block structures are not fully expanded by the current converter
-- Sync matches files by reading Markdown content in the import folder, which may become slower with a large number of imported files
-- File names are generated from page titles, with an ID suffix added only when a collision occurs
+- Open an issue for bugs, feature requests, or converter gaps
+- Submit a pull request with a focused change set
+- Include or update tests when changing import, sync, or conversion behavior
 
-## Tech Stack
+### Tech Stack
 
 - TypeScript
 - Svelte
@@ -148,6 +222,23 @@ src/
 - Jest
 - `@notionhq/client`
 
-## License
+## 7. Changelog
 
-Add a license section here if this repository is intended to be distributed publicly.
+Recent versions from [versions.json](./versions.json):
+
+- `1.0.1`
+  Maintains support for Obsidian `0.15.0`
+- `1.0.0`
+  Initial public plugin version targeting Obsidian `0.15.0`
+
+For larger future releases, consider moving release notes into a dedicated `CHANGELOG.md`.
+
+## 8. License
+
+This project is licensed under the [MIT License](./LICENSE).
+
+## 9. Acknowledgements and Related Resources
+
+- Built for [Obsidian](https://obsidian.md/)
+- Uses the official [`@notionhq/client`](https://github.com/makenotion/notion-sdk-js)
+- Inspired by workflows that combine Notion as a source system and Obsidian as a local Markdown knowledge base
