@@ -1,5 +1,5 @@
-name-template: "$RESOLVED_VERSION"
-tag-template: "$RESOLVED_VERSION"
+name-template: "Next Release"
+tag-template: "next"
 
 categories:
   - title: "新功能"
