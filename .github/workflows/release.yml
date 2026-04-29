@@ -146,7 +146,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Run tests
-        run: pnpm test --runInBand
+        run: pnpm run test --runInBand
 
       - name: Build plugin
         run: pnpm build
