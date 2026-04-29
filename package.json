@@ -1,6 +1,6 @@
 {
   "name": "obsidian-notion-importer",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "scripts": {
     "dev": "rollup --config rollup.config.mjs -w",
     "build": "rollup --config rollup.config.mjs --environment BUILD:production",
