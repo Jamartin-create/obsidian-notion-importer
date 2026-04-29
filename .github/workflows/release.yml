@@ -17,12 +17,42 @@ jobs:
   prepare_release:
     runs-on: ubuntu-latest
     outputs:
-      tag_name: ${{ steps.drafter.outputs.tag_name }}
-      release_name: ${{ steps.drafter.outputs.name }}
       release_body: ${{ steps.drafter.outputs.body }}
-      resolved_version: ${{ steps.drafter.outputs.resolved_version }}
+      release_version: ${{ steps.version.outputs.release_version }}
+      tag_name: ${{ steps.version.outputs.tag_name }}
+      release_name: ${{ steps.version.outputs.release_name }}
 
     steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release version from repository
+        id: version
+        run: |
+          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          MANIFEST_VERSION=$(node -p "require('./manifest.json').version")
+
+          if [ -z "$PACKAGE_VERSION" ]; then
+            echo "package.json version is empty."
+            exit 1
+          fi
+
+          if [[ ! "$PACKAGE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "package.json version must match X.Y.Z, got: $PACKAGE_VERSION"
+            exit 1
+          fi
+
+          if [ "$MANIFEST_VERSION" != "$PACKAGE_VERSION" ]; then
+            echo "manifest.json version ($MANIFEST_VERSION) does not match package.json version ($PACKAGE_VERSION)."
+            exit 1
+          fi
+
+          echo "release_version=$PACKAGE_VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag_name=$PACKAGE_VERSION" >> "$GITHUB_OUTPUT"
+          echo "release_name=$PACKAGE_VERSION" >> "$GITHUB_OUTPUT"
+
       - name: Resolve draft release metadata
         id: drafter
         uses: release-drafter/release-drafter@v7
@@ -52,22 +82,22 @@ jobs:
           node-version: 20
           cache: pnpm
 
-      - name: Validate resolved version
+      - name: Validate release version
         env:
-          RESOLVED_VERSION: ${{ needs.prepare_release.outputs.resolved_version }}
+          RELEASE_VERSION: ${{ needs.prepare_release.outputs.release_version }}
         run: |
-          if [ -z "$RESOLVED_VERSION" ]; then
-            echo "Release Drafter did not resolve a version."
+          if [ -z "$RELEASE_VERSION" ]; then
+            echo "Release version was not resolved from repository files."
             exit 1
           fi
 
       - name: Validate tag name format
         env:
           TAG_NAME: ${{ needs.prepare_release.outputs.tag_name }}
-          RESOLVED_VERSION: ${{ needs.prepare_release.outputs.resolved_version }}
+          RELEASE_VERSION: ${{ needs.prepare_release.outputs.release_version }}
         run: |
-          if [ "$TAG_NAME" != "$RESOLVED_VERSION" ]; then
-            echo "Tag name ($TAG_NAME) does not match resolved version ($RESOLVED_VERSION)."
+          if [ "$TAG_NAME" != "$RELEASE_VERSION" ]; then
+            echo "Tag name ($TAG_NAME) does not match repository version ($RELEASE_VERSION)."
             exit 1
           fi
 
@@ -78,18 +108,18 @@ jobs:
 
       - name: Validate package and manifest version
         env:
-          RESOLVED_VERSION: ${{ needs.prepare_release.outputs.resolved_version }}
+          RELEASE_VERSION: ${{ needs.prepare_release.outputs.release_version }}
         run: |
           PACKAGE_VERSION=$(node -p "require('./package.json').version")
           MANIFEST_VERSION=$(node -p "require('./manifest.json').version")
 
-          if [ "$PACKAGE_VERSION" != "$RESOLVED_VERSION" ]; then
-            echo "package.json version ($PACKAGE_VERSION) does not match Release Drafter version ($RESOLVED_VERSION)."
+          if [ "$PACKAGE_VERSION" != "$RELEASE_VERSION" ]; then
+            echo "package.json version ($PACKAGE_VERSION) does not match resolved release version ($RELEASE_VERSION)."
             exit 1
           fi
 
-          if [ "$MANIFEST_VERSION" != "$RESOLVED_VERSION" ]; then
-            echo "manifest.json version ($MANIFEST_VERSION) does not match Release Drafter version ($RESOLVED_VERSION)."
+          if [ "$MANIFEST_VERSION" != "$RELEASE_VERSION" ]; then
+            echo "manifest.json version ($MANIFEST_VERSION) does not match resolved release version ($RELEASE_VERSION)."
             exit 1
           fi
 
